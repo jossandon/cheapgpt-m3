@@ -32,6 +32,7 @@ SEVERITY_LABELS = {
 }
 
 CHAT_USER_ID = "web"
+BLOCKED_WORDS = ("tonto", "inutil", "malo")
 
 
 def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = datetime.now) -> Flask:
@@ -70,6 +71,11 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
         plan = request.form.get("plan", "gratis")
         is_student = bool(request.form.get("is_student"))
         message = request.form.get("message", "")
+        if any(word in message.lower() for word in BLOCKED_WORDS):
+            return render_chat(
+                mood, plan, is_student,
+                error="Somos baratos, pero sensibles. Sin insultos, por favor.",
+            )
         try:
             remaining = quota.register_message(CHAT_USER_ID, plan, is_student)
         except (QuotaExceededError, ValueError) as exc:
