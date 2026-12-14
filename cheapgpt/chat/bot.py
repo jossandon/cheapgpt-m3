@@ -3,8 +3,15 @@
 from __future__ import annotations
 
 from cheapgpt.chat.conversation import Conversation, Message
-from cheapgpt.chat.persona import format_reply, system_prompt_for
+from cheapgpt.chat.persona import MOODS, format_reply, system_prompt_for
 from cheapgpt.llm.client import LLMClient
+
+HELP_TEXT = (
+    "Comandos disponibles:\n"
+    "/ayuda: muestra esta lista\n"
+    "/reiniciar: borra el historial y empieza de cero\n\n"
+    f"Humores disponibles: {', '.join(MOODS)}"
+)
 
 
 class CheapGPTBot:
@@ -19,6 +26,19 @@ class CheapGPTBot:
         formatted_reply = format_reply(raw_reply, mood, is_first_reply)
         self._conversation.add_bot_message(formatted_reply)
         return formatted_reply
+
+    # Atiende los comandos del chat sin llamar al LLM. Devuelve False si el mensaje no es un comando.
+    def handle_command(self, message: str) -> bool:
+        command = message.strip()
+        if command == "/ayuda":
+            self._conversation.add_user_message(command)
+            self._conversation.add_bot_message(HELP_TEXT)
+            return True
+        if command == "/reiniciar":
+            self._conversation.clear()
+            self._conversation.add_bot_message("Conversacion reiniciada")
+            return True
+        return False
 
     @property
     def history(self) -> list[Message]:

@@ -81,6 +81,8 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
                 error="El mensaje no puede superar los 500 caracteres.",
                 draft=message,
             )
+        if bot.handle_command(message):
+            return render_chat(mood, plan, is_student)
         try:
             remaining = quota.register_message(CHAT_USER_ID, plan, is_student)
         except (QuotaExceededError, ValueError) as exc:
