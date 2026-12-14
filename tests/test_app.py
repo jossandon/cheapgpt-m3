@@ -53,6 +53,24 @@ def test_post_chat_with_invalid_plan_shows_error():
     assert "Plan invalido" in response.get_data(as_text=True)
 
 
+def test_help_command_shows_commands_and_moods_without_using_quota_or_llm():
+    client = _app_on(1)
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/ayuda"}).get_data(as_text=True)
+    assert "/reiniciar: borra el historial" in body
+    assert "Humores disponibles: chistoso, sarcastico, dramatico" in body
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+    assert "Como buen bot barato" in body  # primera respuesta del LLM falso: /ayuda no lo llamó
+
+
+def test_reset_command_clears_history():
+    client = _app_on(2)
+    client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "mensaje viejo"})
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/reiniciar"}).get_data(as_text=True)
+    assert "Conversacion reiniciada" in body
+    assert "mensaje viejo" not in body
+
+
 def test_post_complaint(client):
     ok = client.post(
         "/reclamo",
@@ -105,4 +123,33 @@ def test_post_chat_allows_message_without_insults():
 
     assert "Somos baratos, pero sensibles. Sin insultos, por favor." not in body
     assert "Tu asistente de confianza" in body
+def test_post_chat_with_blank_message_shows_error_without_using_quota():
+    client = _app_on(1)
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "   "})
+    body = response.get_data(as_text=True)
+    assert "Error" in body
+    assert "no puede estar vacio" in body
+
+    ok_response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    assert "Te quedan 3 mensaje(s) hoy" in ok_response.get_data(as_text=True)
+
+
+def test_post_chat_with_too_long_message_keeps_draft_without_using_quota():
+    client = _app_on(1)
+    long_message = "a" * 501
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": long_message})
+    body = response.get_data(as_text=True)
+    assert "Error" in body
+    assert "500 caracteres" in body
+    assert long_message in body
+
+    ok_response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    assert "Te quedan 3 mensaje(s) hoy" in ok_response.get_data(as_text=True)
+
+
+def test_post_chat_with_500_chars_message_succeeds():
+    client = _app_on(1)
+    exact_message = "b" * 500
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": exact_message})
+    body = response.get_data(as_text=True)
     assert "Te quedan 3 mensaje(s) hoy" in body
