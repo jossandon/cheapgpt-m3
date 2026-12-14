@@ -88,3 +88,34 @@ def test_post_excuses(client):
     assert "Servicio mas caido hoy: el chat" in body
     error = client.post("/excusas", data={**EXCUSE_FORM, "days_down": "-1"})
     assert "Error" in error.get_data(as_text=True)
+
+def test_post_chat_with_blank_message_shows_error_without_using_quota():
+    client = _app_on(1)
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "   "})
+    body = response.get_data(as_text=True)
+    assert "Error" in body
+    assert "no puede estar vacio" in body
+
+    ok_response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    assert "Te quedan 3 mensaje(s) hoy" in ok_response.get_data(as_text=True)
+
+
+def test_post_chat_with_too_long_message_keeps_draft_without_using_quota():
+    client = _app_on(1)
+    long_message = "a" * 501
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": long_message})
+    body = response.get_data(as_text=True)
+    assert "Error" in body
+    assert "500 caracteres" in body
+    assert long_message in body
+
+    ok_response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    assert "Te quedan 3 mensaje(s) hoy" in ok_response.get_data(as_text=True)
+
+
+def test_post_chat_with_500_chars_message_succeeds():
+    client = _app_on(1)
+    exact_message = "b" * 500
+    response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": exact_message})
+    body = response.get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body

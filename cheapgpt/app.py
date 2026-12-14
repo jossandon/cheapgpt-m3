@@ -46,7 +46,7 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
     excuse_service = ExcuseService()
 
     def render_chat(mood: str, plan: str, is_student: bool, remaining: int | None = None,
-                    error: str | None = None):
+                    error: str | None = None, draft: str = ""):
         history = [{"role": msg.role, "content": msg.content} for msg in bot.history]
         return render_template(
             "chat.html",
@@ -58,6 +58,7 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
             history=history,
             remaining=remaining,
             error=error,
+            draft=draft,
         )
 
     @app.get("/", endpoint="chat")
@@ -70,6 +71,16 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
         plan = request.form.get("plan", "gratis")
         is_student = bool(request.form.get("is_student"))
         message = request.form.get("message", "")
+        if not message.strip():
+            return render_chat(mood, plan, is_student, error="El mensaje no puede estar vacio.")
+        if len(message) > 500:
+            return render_chat(
+                mood,
+                plan,
+                is_student,
+                error="El mensaje no puede superar los 500 caracteres.",
+                draft=message,
+            )
         if bot.handle_command(message):
             return render_chat(mood, plan, is_student)
         try:
