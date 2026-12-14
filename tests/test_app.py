@@ -89,6 +89,40 @@ def test_post_excuses(client):
     error = client.post("/excusas", data={**EXCUSE_FORM, "days_down": "-1"})
     assert "Error" in error.get_data(as_text=True)
 
+
+@pytest.mark.parametrize(
+    "message",
+    ["eres tonto", "eres inutil", "eres malo", "MALO", "ToNtO", "INUTIL"],
+)
+def test_post_chat_blocks_insults_without_consuming_quota(message):
+    client = _app_on(1)
+
+    body = client.post(
+        "/",
+        data={"mood": "chistoso", "plan": "gratis", "message": message},
+    ).get_data(as_text=True)
+
+    assert "Somos baratos, pero sensibles. Sin insultos, por favor." in body
+    assert "Tu asistente de confianza" not in body
+
+    body = client.post(
+        "/",
+        data={"mood": "chistoso", "plan": "gratis", "message": "hola"},
+    ).get_data(as_text=True)
+
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
+def test_post_chat_allows_message_without_insults():
+    client = _app_on(1)
+
+    body = client.post(
+        "/",
+        data={"mood": "chistoso", "plan": "gratis", "message": "hola"},
+    ).get_data(as_text=True)
+
+    assert "Somos baratos, pero sensibles. Sin insultos, por favor." not in body
+    assert "Tu asistente de confianza" in body
 def test_post_chat_with_blank_message_shows_error_without_using_quota():
     client = _app_on(1)
     response = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "   "})
